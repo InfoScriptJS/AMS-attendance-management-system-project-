@@ -99,6 +99,7 @@ function App() {
   const [editingCourseDevDays, setEditingCourseDevDays] = useState('');
   const [showManageEmployees, setShowManageEmployees] = useState(false);
   const [reportRange, setReportRange] = useState(6);
+  const [showReportSummaryModal, setShowReportSummaryModal] = useState(false);
   const [newEmployeeName, setNewEmployeeName] = useState('');
   const [editingEmployeeIndex, setEditingEmployeeIndex] = useState(null);
   const [editingEmployeeName, setEditingEmployeeName] = useState('');
@@ -1023,7 +1024,23 @@ function App() {
     return 0;
   });
 
-  const filteredDashboardCourses = sortedCourses.filter(course => timelineData[course]?.[today]);
+  const isWeekend = (dateStr) => {
+    const d = new Date(dateStr);
+    const day = d.getUTCDay();
+    return day === 0 || day === 6;
+  };
+
+  let filterDate = today;
+  if (isWeekend(today)) {
+    const d = new Date(today);
+    const day = d.getUTCDay();
+    const daysToAdd = day === 6 ? 2 : 1; // Sat -> Mon (+2), Sun -> Mon (+1)
+    d.setUTCDate(d.getUTCDate() + daysToAdd);
+    filterDate = d.toISOString().split('T')[0];
+  }
+
+  const filteredDashboardCourses = sortedCourses.filter(course => timelineData[course]?.[filterDate]);
+  const dashboardDisplayDate = filterDate;
 
   // Generate a continuous range of dates for the Allocation tab to avoid gaps
   const rawDates = Object.keys(data);
@@ -1296,15 +1313,21 @@ function App() {
         <div className="stats-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '20px', marginBottom: '30px' }}>
           <div className="stat-card-v2" style={{ background: '#fff', padding: '24px', borderRadius: '12px', border: '1px solid #e2e8f0', boxShadow: '0 4px 6px -1px rgba(0,0,0,0.05)' }}>
             <div style={{ color: '#64748b', fontSize: '13px', fontWeight: 600, marginBottom: '8px', textTransform: 'uppercase' }}>Total Project Days</div>
-            <div style={{ fontSize: '28px', fontWeight: 800, color: '#002060' }}>{reportData.totalProjectDays.toFixed(1)} {reportData.totalProjectDays <= 1 ? 'Day' : 'Days'}</div>
+            <div style={{ fontSize: reportData.totalProjectDays >= 100 ? '22px' : '28px', fontWeight: 800, color: '#002060', transition: 'font-size 0.2s ease' }}>
+              {reportData.totalProjectDays.toFixed(1)} {reportData.totalProjectDays <= 1 ? 'Day' : 'Days'}
+            </div>
           </div>
           <div className="stat-card-v2" style={{ background: '#fff', padding: '24px', borderRadius: '12px', border: '1px solid #e2e8f0', boxShadow: '0 4px 6px -1px rgba(0,0,0,0.05)' }}>
             <div style={{ color: '#64748b', fontSize: '13px', fontWeight: 600, marginBottom: '8px', textTransform: 'uppercase' }}>Used Days</div>
-            <div style={{ fontSize: '28px', fontWeight: 800, color: '#107c10' }}>{reportData.totalUsedDays.toFixed(1)} {reportData.totalUsedDays <= 1 ? 'Day' : 'Days'}</div>
+            <div style={{ fontSize: reportData.totalUsedDays >= 100 ? '22px' : '28px', fontWeight: 800, color: '#107c10', transition: 'font-size 0.2s ease' }}>
+              {reportData.totalUsedDays.toFixed(1)} {reportData.totalUsedDays <= 1 ? 'Day' : 'Days'}
+            </div>
           </div>
           <div className="stat-card-v2" style={{ background: '#fff', padding: '24px', borderRadius: '12px', border: '1px solid #e2e8f0', boxShadow: '0 4px 6px -1px rgba(0,0,0,0.05)' }}>
             <div style={{ color: '#64748b', fontSize: '13px', fontWeight: 600, marginBottom: '8px', textTransform: 'uppercase' }}>Balance Days</div>
-            <div style={{ fontSize: '28px', fontWeight: 800, color: '#ea580c' }}>{reportData.totalBalanceDays.toFixed(1)} {reportData.totalBalanceDays <= 1 ? 'Day' : 'Days'}</div>
+            <div style={{ fontSize: reportData.totalBalanceDays >= 100 ? '22px' : '28px', fontWeight: 800, color: '#ea580c', transition: 'font-size 0.2s ease' }}>
+              {reportData.totalBalanceDays.toFixed(1)} {reportData.totalBalanceDays <= 1 ? 'Day' : 'Days'}
+            </div>
           </div>
           <div className="stat-card-v2" style={{ background: '#fff', padding: '24px', borderRadius: '12px', border: '1px solid #e2e8f0', boxShadow: '0 4px 6px -1px rgba(0,0,0,0.05)' }}>
             <div style={{ color: '#64748b', fontSize: '13px', fontWeight: 600, marginBottom: '8px', textTransform: 'uppercase' }}>Completion Avg</div>
@@ -1664,7 +1687,7 @@ function App() {
                         </tr>
                       </thead>
                       <tbody>
-                        {sortedCourses.map((course, idx) => (
+                        {filteredDashboardCourses.map((course, idx) => (
                           <tr key={idx}>
                             <td>{idx + 1}</td>
                             <td className="cell-course-name">{course}</td>
@@ -1695,6 +1718,20 @@ function App() {
                                 </td>
                               );
                             })}
+                          </tr>
+                        ))}
+                        {/* Fill empty rows to ensure minimum 5 */}
+                        {Array.from({ length: Math.max(0, 5 - filteredDashboardCourses.length) }).map((_, i) => (
+                          <tr key={`empty-${i}`}>
+                            <td>{filteredDashboardCourses.length + i + 1}</td>
+                            <td className="cell-course-name">-</td>
+                            <td>-</td>
+                            <td>-</td>
+                            <td>-</td>
+                            <td>-</td>
+                            {dashboardDates.slice(1).map((_, dIdx) => (
+                              <td key={dIdx}>-</td>
+                            ))}
                           </tr>
                         ))}
                       </tbody>
@@ -1793,17 +1830,17 @@ function App() {
                     <div className="stats-card">
                       <div className="stats-icon" style={{ background: '#EAF2FF', color: '#2563eb' }}><Users size={24} /></div>
                       <div className="stats-label">Total Employees</div>
-                      <div className="stats-value employees">{totalEmployees}</div>
+                      <div className="stats-value employees" style={{ fontSize: totalEmployees >= 100 ? '22px' : '28px', transition: 'font-size 0.2s ease' }}>{totalEmployees}</div>
                     </div>
                     <div className="stats-card">
                       <div className="stats-icon" style={{ background: '#F0FDF4', color: '#16a34a' }}><BookOpen size={24} /></div>
                       <div className="stats-label">Total Courses</div>
-                      <div className="stats-value courses">{totalCourses}</div>
+                      <div className="stats-value courses" style={{ fontSize: totalCourses >= 100 ? '22px' : '28px', transition: 'font-size 0.2s ease' }}>{totalCourses}</div>
                     </div>
                     <div className="stats-card">
                       <div className="stats-icon" style={{ background: '#FFF7ED', color: '#ea580c' }}><FileText size={24} /></div>
                       <div className="stats-label">Total Records</div>
-                      <div className="stats-value records">{totalRecords}</div>
+                      <div className="stats-value records" style={{ fontSize: totalRecords >= 1000 ? '18px' : (totalRecords >= 100 ? '20px' : '28px'), transition: 'font-size 0.2s ease' }}>{totalRecords}</div>
                     </div>
                   </div>
                 </section>
@@ -1825,7 +1862,7 @@ function App() {
                       </div>
                       <ChevronRight size={18} className="action-chevron" />
                     </div>
-                    <div className="action-item action-orange">
+                    <div className="action-item action-orange" onClick={() => setShowReportSummaryModal(true)}>
                       <div className="action-info">
                         <div className="action-icon"><FileText size={20} /></div>
                         <span>View Reports</span>
@@ -2329,6 +2366,82 @@ function App() {
 
             <div style={{ padding: '20px', borderTop: '1px solid #e2e8f0', display: 'flex', justifyContent: 'flex-end', background: '#f8fafc', borderRadius: '0 0 12px 12px' }}>
               <button className="cancel-btn" onClick={() => setShowEmailModal(false)}>Close Dispatcher</button>
+            </div>
+          </div>
+        </div>
+      )}
+      {showReportSummaryModal && (
+        <div className="modal-overlay" onClick={() => setShowReportSummaryModal(false)}>
+          <div className="modal-content" style={{ width: '500px', padding: '0' }} onClick={e => e.stopPropagation()}>
+            <div className="modal-header-modern" style={{ background: '#ea580c', color: 'white', padding: '20px 24px', borderRadius: '12px 12px 0 0' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                <div style={{ background: 'rgba(255,255,255,0.2)', padding: '10px', borderRadius: '10px' }}>
+                  <FileText size={24} />
+                </div>
+                <div>
+                  <h3 style={{ margin: 0, fontSize: '18px' }}>Report Quick Summary</h3>
+                  <p style={{ margin: 0, fontSize: '12px', opacity: 0.8 }}>Key metrics at a glance</p>
+                </div>
+              </div>
+              <button className="close-x" onClick={() => setShowReportSummaryModal(false)} style={{ color: 'white' }}>✕</button>
+            </div>
+
+            <div style={{ padding: '24px' }}>
+              {(() => {
+                const isProductive = (val, dateStr) => {
+                  if (!val) return false;
+                  const vLow = val.toLowerCase();
+                  const d = new Date(dateStr);
+                  const day = d.getUTCDay();
+                  const isWeekend = day === 0 || day === 6;
+                  return !(vLow.includes('leave') || vLow.includes('holiday') || vLow.includes('absent') || vLow.includes('off') || vLow === 'h' || vLow === 'l' || vLow === 'we' || isWeekend);
+                };
+
+                let totalUsed = 0;
+                let totalProject = 0;
+                courses.forEach(course => {
+                  totalProject += parseFloat(courseDetails[course]?.devDays || 0);
+                  Object.keys(data).forEach(date => {
+                    slots.forEach(slot => {
+                      persons.forEach(person => {
+                        if (data[date]?.[slot]?.[person] === course && isProductive(data[date][slot][person], date)) totalUsed += 0.25;
+                      });
+                    });
+                  });
+                });
+
+                const balance = Math.max(0, totalProject - totalUsed);
+
+                return (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', padding: '15px', background: '#fff7ed', borderRadius: '10px', border: '1px solid #ffedd5' }}>
+                      <span style={{ color: '#9a3412', fontWeight: 600 }}>Total Project Days</span>
+                      <span style={{ color: '#ea580c', fontWeight: 800 }}>{totalProject.toFixed(1)} {totalProject <= 1 ? 'Day' : 'Days'}</span>
+                    </div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', padding: '15px', background: '#f0fdf4', borderRadius: '10px', border: '1px solid #dcfce7' }}>
+                      <span style={{ color: '#166534', fontWeight: 600 }}>Utilized Days</span>
+                      <span style={{ color: '#107c10', fontWeight: 800 }}>{totalUsed.toFixed(1)} {totalUsed <= 1 ? 'Day' : 'Days'}</span>
+                    </div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', padding: '15px', background: '#fef2f2', borderRadius: '10px', border: '1px solid #fee2e2' }}>
+                      <span style={{ color: '#991b1b', fontWeight: 600 }}>Balance Days</span>
+                      <span style={{ color: '#ef4444', fontWeight: 800 }}>{balance.toFixed(1)} {balance <= 1 ? 'Day' : 'Days'}</span>
+                    </div>
+                    
+                    <div style={{ marginTop: '10px', textAlign: 'center' }}>
+                      <button 
+                        className="add-btn-modern" 
+                        style={{ width: '100%', background: '#ea580c' }}
+                        onClick={() => {
+                          setShowReportSummaryModal(false);
+                          setActiveTab('reports');
+                        }}
+                      >
+                        View Full Detailed Report
+                      </button>
+                    </div>
+                  </div>
+                );
+              })()}
             </div>
           </div>
         </div>
