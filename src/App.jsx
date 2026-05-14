@@ -384,10 +384,16 @@ function App() {
 
   const addNewEmployee = () => {
     if (newEmployeeName.trim()) {
-      const updated = [...persons, newEmployeeName.trim()];
+      const name = newEmployeeName.trim();
+      const updated = [...persons, name];
+      const updatedEmails = { ...employeeEmails, [name]: newEmployeeEmail.trim() || `${name.toLowerCase()}@example.com` };
+      
       setPersons(updated);
-      setEmployeeEmails(prev => ({ ...prev, [newEmployeeName.trim()]: newEmployeeEmail.trim() || `${newEmployeeName.trim().toLowerCase()}@example.com` }));
-      saveData('Persons', updated);
+      setEmployeeEmails(updatedEmails);
+      
+      saveData('Allocation/persons', updated);
+      saveData('Allocation/employeeEmails', updatedEmails);
+      
       setNewEmployeeName('');
       setNewEmployeeEmail('');
     }
@@ -428,8 +434,11 @@ function App() {
 
       setPersons(updatedPersons);
       setData(newData);
-      saveData('Persons', updatedPersons);
+      
+      saveData('Allocation/persons', updatedPersons);
+      saveData('Allocation/employeeEmails', updatedEmails);
       saveData('Allocation/attendanceData', newData);
+      
       setEditingEmployeeIndex(null);
     }
   };
@@ -442,7 +451,8 @@ function App() {
     delete updatedEmails[name];
     setEmployeeEmails(updatedEmails);
 
-    saveData('Persons', updatedPersons);
+    saveData('Allocation/persons', updatedPersons);
+    saveData('Allocation/employeeEmails', updatedEmails);
   };
 
   const cancelEditEmployee = () => setEditingEmployeeIndex(null);
@@ -1132,7 +1142,11 @@ function App() {
         const d = new Date(startMonth);
         d.setUTCMonth(startMonth.getUTCMonth() + i);
         const monthKey = d.toLocaleDateString('en-GB', { month: 'short', year: 'numeric' });
-        monthlyResourceData.push(monthsMap[monthKey] || { month: monthKey, ...Object.fromEntries(persons.map(p => [p, 0])) });
+        
+        const monthData = monthsMap[monthKey] || { month: monthKey, ...Object.fromEntries(persons.map(p => [p, 0])) };
+        monthData.capacity = 31; // Default to 31 days as requested
+        
+        monthlyResourceData.push(monthData);
       }
 
       // Timeline Trend (Daily Days)
@@ -1225,9 +1239,10 @@ function App() {
                 <BarChart data={reportData.monthlyResourceData}>
                   <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
                   <XAxis dataKey="month" axisLine={false} tickLine={false} tick={{ fontSize: 12, fill: '#64748b' }} />
-                  <YAxis axisLine={false} tickLine={false} tick={{ fontSize: 12, fill: '#64748b' }} />
+                  <YAxis axisLine={false} tickLine={false} tick={{ fontSize: 12, fill: '#64748b' }} domain={[0, 35]} />
                   <Tooltip contentStyle={{ borderRadius: '12px', border: 'none', boxShadow: '0 10px 15px -3px rgba(0,0,0,0.1)' }} />
                   <Legend verticalAlign="top" align="right" />
+                  <Bar dataKey="capacity" fill="#e2e8f0" radius={[4, 4, 0, 0]} barSize={40} opacity={0.3} name="Total Days (31)" />
                   {persons.map((person, index) => (
                     <Bar key={person} dataKey={person} fill={reportData.COLORS[index % reportData.COLORS.length]} radius={[4, 4, 0, 0]} barSize={20} />
                   ))}

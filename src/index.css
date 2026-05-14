@@ -1695,13 +1695,13 @@ h1 {
 
 .dashboard-gantt-table .course-column-header {
   min-width: 250px;
-max-width: 250px;
-position: sticky;
-left: 0;
-z-index: 2;
-border: 1px solid #cccccc;
-text-align: left;
-box-shadow: 2px 0 5px rgba(0, 0, 0, 0.02);
+  max-width: 250px;
+  position: sticky;
+  left: 0;
+  z-index: 2;
+  border: 1px solid #cccccc;
+  text-align: left;
+  box-shadow: 2px 0 5px rgba(0, 0, 0, 0.02);
 }
 
 .dashboard-gantt-table .phase-column-header {
@@ -1951,14 +1951,9 @@ box-shadow: 2px 0 5px rgba(0, 0, 0, 0.02);
     transform: rotate(0deg);
   }
 
-  z-index: 3;
-  min-width: 100px;
-  max-width: 100px;
-  text-align: center;
-  border: 1px solid #cccccc;
-  border-left: 2px solid #999999 !important;
-  border-right: 2px solid #999999 !important;
-  border-bottom: 2px solid #0078D4;
+  100% {
+    transform: rotate(360deg);
+  }
 }
 
 .dashboard-gantt-table .waiting-cell {
