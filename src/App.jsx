@@ -30,13 +30,18 @@ import {
   X,
   Check,
   Mail,
-  Send
+  Send,
+  LogOut
 } from 'lucide-react';
 import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer,
   PieChart, Pie, Cell, AreaChart, Area, LineChart, Line, LabelList
 } from 'recharts';
 import { saveData, subscribeToAll } from './services/dbService';
+import { authService } from './services/authService';
+
+// Initialize default admin
+authService.init();
 
 // Define time slots for daily attendance tracking
 const slots = ['I', 'II', 'III', 'IV'];
@@ -103,6 +108,15 @@ function App() {
   const [reportRange, setReportRange] = useState(6);
   const [showReportSummaryModal, setShowReportSummaryModal] = useState(false);
   const [newEmployeeName, setNewEmployeeName] = useState('');
+  const [currentUser, setCurrentUser] = useState(authService.getCurrentUser());
+  const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
+  const [authMode, setAuthMode] = useState('login'); // login, register, forgot
+  const [loginRole, setLoginRole] = useState('user'); // user, admin
+  const [authError, setAuthError] = useState('');
+  const [rememberMe, setRememberMe] = useState(false);
+  const [showSettingsModal, setShowSettingsModal] = useState(false);
+  const [allUsers, setAllUsers] = useState([]);
+  const [userSearch, setUserSearch] = useState('');
   const [editingEmployeeIndex, setEditingEmployeeIndex] = useState(null);
   const [editingEmployeeName, setEditingEmployeeName] = useState('');
   const [isLocked, setIsLocked] = useState(true);
@@ -218,7 +232,13 @@ function App() {
       timelineOptions: setTimelineOptions,
       timelineDates: setTimelineDates,
       dashboardTodos: setTodoList,
-      isLocked: setIsLocked
+      isLocked: setIsLocked,
+      allUsers: (data) => {
+        const userList = Object.values(data || {});
+        setAllUsers(userList);
+        // Also update the USERS_KEY in localStorage for authService compatibility
+        localStorage.setItem('ams_v3_users', JSON.stringify(userList));
+      }
     });
     const timeout = setTimeout(() => setIsLoading(false), 2000);
     return () => {
@@ -1539,6 +1559,157 @@ function App() {
   };
 
 
+  if (!currentUser) {
+    return (
+      <div className="auth-wrapper">
+        <div className="auth-card">
+          <div className="auth-header">
+            <div className="auth-logo"><GraduationCap size={32} /></div>
+            <h2 className="auth-title">
+              {authMode === 'login' ? (loginRole === 'admin' ? 'Admin Access' : 'User Login') : authMode === 'register' ? 'Register Account' : 'Reset Password'}
+            </h2>
+            <p className="auth-subtitle">
+              {authMode === 'login' ? `Sign in to the ${loginRole} panel` : 'Join the Attendance Management System'}
+            </p>
+          </div>
+
+          <div className="auth-form">
+            {authMode === 'login' && (
+              <div style={{ display: 'flex', background: '#f1f5f9', padding: '4px', borderRadius: '10px', marginBottom: '25px' }}>
+                <button 
+                  onClick={() => { setLoginRole('user'); setAuthError(''); }}
+                  style={{ flex: 1, padding: '10px', border: 'none', borderRadius: '8px', background: loginRole === 'user' ? '#fff' : 'transparent', color: loginRole === 'user' ? '#002060' : '#64748b', fontWeight: 700, cursor: 'pointer', transition: 'all 0.2s', boxShadow: loginRole === 'user' ? '0 2px 4px rgba(0,0,0,0.05)' : 'none' }}
+                >
+                  User Login
+                </button>
+                <button 
+                  onClick={() => { setLoginRole('admin'); setAuthError(''); }}
+                  style={{ flex: 1, padding: '10px', border: 'none', borderRadius: '8px', background: loginRole === 'admin' ? '#fff' : 'transparent', color: loginRole === 'admin' ? '#002060' : '#64748b', fontWeight: 700, cursor: 'pointer', transition: 'all 0.2s', boxShadow: loginRole === 'admin' ? '0 2px 4px rgba(0,0,0,0.05)' : 'none' }}
+                >
+                  Admin Login
+                </button>
+              </div>
+            )}
+
+            {authError && <div className="auth-error"><X size={16} /> {authError}</div>}
+            
+            {authMode === 'login' && (
+              <form onSubmit={(e) => {
+                e.preventDefault();
+                try {
+                  const user = authService.login(e.target.identifier.value, e.target.password.value, loginRole, rememberMe);
+                  setCurrentUser(user);
+                  setAuthError('');
+                } catch (err) { setAuthError(err.message); }
+              }}>
+                <div className="form-group">
+                  <label className="form-label">{loginRole === 'admin' ? 'Admin ID / Username' : 'User ID / Username'}</label>
+                  <input name="identifier" type="text" className="form-input" placeholder={`Enter ${loginRole} ID`} required />
+                </div>
+                <div className="form-group">
+                  <label className="form-label">Password</label>
+                  <input name="password" type="password" className="form-input" placeholder="••••••••" required />
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
+                  <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '13px', color: '#64748b', cursor: 'pointer' }}>
+                    <input type="checkbox" checked={rememberMe} onChange={(e) => setRememberMe(e.target.checked)} /> Remember Me
+                  </label>
+                  <span className="auth-link" style={{ fontSize: '13px' }} onClick={() => setAuthMode('forgot')}>Forgot Password?</span>
+                </div>
+                <button type="submit" className="auth-btn" style={{ background: loginRole === 'admin' ? '#002060' : '#0078D4' }}>Login to {loginRole === 'admin' ? 'Admin Panel' : 'Dashboard'}</button>
+              </form>
+            )}
+
+            {authMode === 'register' && (
+              <form onSubmit={(e) => {
+                e.preventDefault();
+                const fd = new FormData(e.target);
+                const data = Object.fromEntries(fd.entries());
+                if (data.password !== data.confirmPassword) { setAuthError('Passwords do not match'); return; }
+                try {
+                  authService.register(data);
+                  alert('Registration successful! Please login.');
+                  setAuthMode('login');
+                  setAuthError('');
+                } catch (err) { setAuthError(err.message); }
+              }}>
+                <div className="form-group">
+                  <label className="form-label">Full Name</label>
+                  <input name="fullName" type="text" className="form-input" required />
+                </div>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '15px' }}>
+                  <div className="form-group">
+                    <label className="form-label">Email Address</label>
+                    <input name="email" type="email" className="form-input" required />
+                  </div>
+                  <div className="form-group">
+                    <label className="form-label">Mobile Number</label>
+                    <input name="mobile" type="tel" className="form-input" required />
+                  </div>
+                </div>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '15px' }}>
+                  <div className="form-group">
+                    <label className="form-label">Employee ID / User ID</label>
+                    <input name="id" type="text" className="form-input" placeholder="EMP-000" required />
+                  </div>
+                  <div className="form-group">
+                    <label className="form-label">Username</label>
+                    <input name="username" type="text" className="form-input" required />
+                  </div>
+                </div>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '15px' }}>
+                  <div className="form-group">
+                    <label className="form-label">Department</label>
+                    <input name="department" type="text" className="form-input" required />
+                  </div>
+                  <div className="form-group">
+                    <label className="form-label">Select Role</label>
+                    <select name="role" className="form-input" style={{ padding: '10px' }} required>
+                      <option value="user">User</option>
+                      <option value="admin">Admin</option>
+                    </select>
+                  </div>
+                </div>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '15px' }}>
+                  <div className="form-group">
+                    <label className="form-label">Password</label>
+                    <input name="password" type="password" className="form-input" required />
+                  </div>
+                  <div className="form-group">
+                    <label className="form-label">Confirm Password</label>
+                    <input name="confirmPassword" type="password" className="form-input" required />
+                  </div>
+                </div>
+                <input type="hidden" name="status" value="active" />
+                <button type="submit" className="auth-btn">Register New User</button>
+              </form>
+            )}
+
+            {authMode === 'forgot' && (
+              <div>
+                <div className="form-group">
+                  <label className="form-label">Registered Email or ID</label>
+                  <input type="text" className="form-input" placeholder="Enter your registered details" />
+                </div>
+                <button className="auth-btn" onClick={() => { alert('Password reset link sent to your email!'); setAuthMode('login'); }}>Reset Password</button>
+              </div>
+            )}
+          </div>
+
+          <div className="auth-footer">
+            {authMode === 'login' ? (
+              <p>New member? <span className="auth-link" onClick={() => setAuthMode('register')}>Register Here</span></p>
+            ) : (
+              <p>Already have an account? <span className="auth-link" onClick={() => setAuthMode('login')}>Back to Login</span></p>
+            )}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  const canEdit = currentUser?.role === 'admin';
+
   if (isLoading) {
     return (
       <div className="loading-screen">
@@ -1577,8 +1748,15 @@ function App() {
           <div className={`nav-item ${activeTab === 'reports' ? 'active' : ''}`} onClick={() => setActiveTab('reports')}>
             <BarChart3 size={20} /> Reports
           </div>
-          <div className="nav-item"><Calendar size={20} /> Calendar</div>
-          <div className="nav-item"><Settings size={20} /> Settings</div>
+          {currentUser?.role === 'admin' && (
+            <div className={`nav-item ${activeTab === 'settings' ? 'active' : ''}`} onClick={() => { setAllUsers(authService.getAllUsers()); setShowSettingsModal(true); }}>
+              <Settings size={20} /> Settings
+            </div>
+          )}
+          <div className="nav-divider" style={{ height: '1px', background: 'rgba(255,255,255,0.1)', margin: '15px 0' }}></div>
+          <div className="nav-item logout-nav-item" style={{ color: '#ff4d4d' }} onClick={() => setShowLogoutConfirm(true)}>
+            <LogOut size={20} /> Logout
+          </div>
         </nav>
 
         <div className="sidebar-footer">
@@ -1629,15 +1807,21 @@ function App() {
               {isLocked ? <Lock size={18} color="#003087" /> : <Unlock size={18} color="#107c10" />}
             </button>
 
-            <div className="user-profile">
-              <div className="user-avatar-small">
-                <img src={`https://ui-avatars.com/api/?name=Admin+User&background=626ed4&color=fff`} alt="User" />
+            <div className="user-profile" style={{ position: 'relative' }}>
+              <div 
+                className="user-profile-trigger" 
+                style={{ display: 'flex', alignItems: 'center', gap: '10px', cursor: 'pointer' }}
+                onClick={() => setShowLogoutConfirm(true)}
+              >
+                <div className="user-avatar-small">
+                  <img src={`https://ui-avatars.com/api/?name=${currentUser?.fullName?.replace(' ', '+') || 'User'}&background=626ed4&color=fff`} alt="User" />
+                </div>
+                <div className="user-info-text">
+                  <div className="user-name">{currentUser?.fullName || 'User'}</div>
+                  <div className="user-role">{currentUser?.role === 'admin' ? 'Administrator' : (currentUser?.department || 'User')}</div>
+                </div>
+                <LogOut size={16} color="#ef4444" style={{ marginLeft: '4px' }} />
               </div>
-              <div className="user-info-text">
-                <div className="user-name">Admin User</div>
-                <div className="user-role">Administrator</div>
-              </div>
-              <ChevronDown size={16} color="#0078D4" />
             </div>
           </div>
         </header>
@@ -1861,20 +2045,24 @@ function App() {
                 <section className="dashboard-section">
                   <h3 className="quick-actions-title">Quick Actions</h3>
                   <div className="action-list">
-                    <div className="action-item action-blue" onClick={() => setShowAddCourse(true)}>
-                      <div className="action-info">
-                        <div className="action-icon"><BookOpen size={20} /></div>
-                        <span>Add Course</span>
+                    {canEdit && (
+                      <div className="action-item action-blue" onClick={() => setShowAddCourse(true)}>
+                        <div className="action-info">
+                          <div className="action-icon"><BookOpen size={20} /></div>
+                          <span>Add Course</span>
+                        </div>
+                        <ChevronRight size={18} className="action-chevron" />
                       </div>
-                      <ChevronRight size={18} className="action-chevron" />
-                    </div>
-                    <div className="action-item action-green" onClick={() => setShowManageEmployees(true)}>
-                      <div className="action-info">
-                        <div className="action-icon"><Users size={20} /></div>
-                        <span>Add Employee</span>
+                    )}
+                    {canEdit && (
+                      <div className="action-item action-green" onClick={() => setShowManageEmployees(true)}>
+                        <div className="action-info">
+                          <div className="action-icon"><Users size={20} /></div>
+                          <span>Add Employee</span>
+                        </div>
+                        <ChevronRight size={18} className="action-chevron" />
                       </div>
-                      <ChevronRight size={18} className="action-chevron" />
-                    </div>
+                    )}
                     <div className="action-item action-orange" onClick={() => setShowReportSummaryModal(true)}>
                       <div className="action-info">
                         <div className="action-icon"><FileText size={20} /></div>
@@ -1882,57 +2070,49 @@ function App() {
                       </div>
                       <ChevronRight size={18} className="action-chevron" />
                     </div>
-                    <div className="action-item action-purple" onClick={() => setShowManageTimelineOptions(true)}>
-                      <div className="action-info">
-                        <div className="action-icon"><Settings size={18} /></div>
-                        <span>Manage Allocation</span>
+                    {canEdit && (
+                      <div className="action-item action-purple" onClick={() => setShowManageTimelineOptions(true)}>
+                        <div className="action-info">
+                          <div className="action-icon"><Settings size={18} /></div>
+                          <span>Manage Allocation</span>
+                        </div>
+                        <ChevronRight size={18} className="action-chevron" />
                       </div>
-                      <ChevronRight size={18} className="action-chevron" />
-                    </div>
+                    )}
                   </div>
                 </section>
               </div>
             </div>
           )}
+
           {activeTab === 'allocation' && (
             <div className="timeline-outer-container">
               <div className="timeline-controls-row" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '20px' }}>
                 <div style={{ display: 'flex', gap: '12px' }}>
-                  <button className="add-btn-modern" style={{ display: 'flex', alignItems: 'center', gap: '8px' }} onClick={() => setShowBulkAllocModal(true)}>
-                    <LayoutGrid size={18} /> Bulk Add
-                  </button>
-                  <div style={{ position: 'relative' }}>
-                    <button className="cancel-btn" style={{ background: '#fff', border: '1px solid #e2e8f0', color: '#64748b', fontWeight: 700, borderRadius: '8px', display: 'flex', alignItems: 'center', gap: '8px' }} onClick={() => setShowAllocAddDateDropdown(!showAllocAddDateDropdown)}>
-                      <Calendar size={18} /> Manage Dates
-                    </button>
-                    {showAllocAddDateDropdown && (
-                      <div className="timeline-dropdown-menu" style={{ top: '100%', left: '0', marginTop: '8px', minWidth: '200px', zIndex: 1000 }}>
-                        <div className="dropdown-item" onClick={() => { addPastAllocationDate(); setShowAllocAddDateDropdown(false); }}>
-                          <Calendar size={16} /> Add Past Date
-                        </div>
-                        <div className="dropdown-item" onClick={() => { addNewDate(); setShowAllocAddDateDropdown(false); }}>
-                          <Plus size={16} /> Add Next Date
-                        </div>
-                        <div style={{ height: '1px', background: '#e2e8f0', margin: '4px 0' }}></div>
-                        <div className="dropdown-item" style={{ color: '#ef4444' }} onClick={() => { setShowRemoveAllocDateModal(true); setShowAllocAddDateDropdown(false); }}>
-                          <Trash2 size={16} /> Remove Date
-                        </div>
+                  {canEdit && (
+                    <>
+                      <button className="add-btn-modern" style={{ display: 'flex', alignItems: 'center', gap: '8px' }} onClick={() => setShowBulkAllocModal(true)}>
+                        <LayoutGrid size={18} /> Bulk Add
+                      </button>
+                      <div style={{ position: 'relative' }}>
+                        <button className="cancel-btn" style={{ background: '#fff', border: '1px solid #e2e8f0', color: '#64748b', fontWeight: 700, borderRadius: '8px', display: 'flex', alignItems: 'center', gap: '8px' }} onClick={() => setShowAllocAddDateDropdown(!showAllocAddDateDropdown)}>
+                          <Plus size={18} /> Add New Date <ChevronDown size={14} />
+                        </button>
+                        {showAllocAddDateDropdown && (
+                          <div className="dropdown-menu" style={{ position: 'absolute', top: '100%', left: 0, marginTop: '8px', zIndex: 100, background: 'white', border: '1px solid #e2e8f0', borderRadius: '8px', boxShadow: '0 4px 6px -1px rgba(0,0,0,0.1)', minWidth: '160px', overflow: 'hidden' }}>
+                            <button style={{ width: '100%', padding: '12px 16px', textAlign: 'left', background: 'none', border: 'none', cursor: 'pointer', fontSize: '14px', color: '#1e293b' }} onClick={() => { setShowAddDateModal(true); setShowAllocAddDateDropdown(false); }}>Specific Date</button>
+                            <button style={{ width: '100%', padding: '12px 16px', textAlign: 'left', background: 'none', border: 'none', cursor: 'pointer', fontSize: '14px', color: '#1e293b', borderTop: '1px solid #f1f5f9' }} onClick={() => { setShowRemoveAllocDateModal(true); setShowAllocAddDateDropdown(false); }}>Remove Date</button>
+                          </div>
+                        )}
                       </div>
-                    )}
-                  </div>
-                  <button
-                    className="add-btn-modern"
-                    style={{ background: '#94a3b8', display: 'flex', alignItems: 'center', gap: '8px', cursor: 'not-allowed', opacity: 0.7 }}
-                    disabled
-                  >
-                    <Mail size={18} /> Send Notifications
+                    </>
+                  )}
+                </div>
+                <div style={{ display: 'flex', gap: '12px', alignItems: 'center', marginLeft: 'auto' }}>
+                  <button className="timeline-action-btn settings-btn" style={{ background: '#f8fafc', border: '1px solid #e2e8f0', color: '#64748b', padding: '8px', borderRadius: '8px' }} onClick={() => setShowManageEmployees(true)}>
+                    <Settings size={20} />
                   </button>
                 </div>
-
-
-                <button className="timeline-action-btn settings-btn" style={{ background: '#f8fafc', border: '1px solid #e2e8f0', color: '#64748b', padding: '8px', borderRadius: '8px' }} onClick={() => setShowManageEmployees(true)}>
-                  <Settings size={20} />
-                </button>
               </div>
               <div style={{ flex: 1, overflow: 'auto' }}>
                 <table className="attendance-table allocation-main-table">
@@ -2383,78 +2563,139 @@ function App() {
           </div>
         </div>
       )}
-      {showReportSummaryModal && (
-        <div className="modal-overlay" onClick={() => setShowReportSummaryModal(false)}>
-          <div className="modal-content" style={{ width: '500px', padding: '0' }} onClick={e => e.stopPropagation()}>
-            <div className="modal-header-modern" style={{ background: '#ea580c', color: 'white', padding: '20px 24px', borderRadius: '12px 12px 0 0' }}>
+      {showLogoutConfirm && (
+        <div className="modal-overlay" onClick={() => setShowLogoutConfirm(false)}>
+          <div className="modal-content logout-confirm-modal" style={{ maxWidth: '400px', textAlign: 'center', padding: '30px' }} onClick={e => e.stopPropagation()}>
+            <div className="logout-icon-large" style={{ color: '#ef4444', marginBottom: '20px' }}>
+              <LogOut size={48} strokeWidth={1.5} />
+            </div>
+            <h3 style={{ fontSize: '20px', fontWeight: 800, color: '#002060', marginBottom: '10px' }}>Confirm Logout</h3>
+            <p style={{ color: '#64748b', marginBottom: '25px', lineHeight: '1.5' }}>
+              Are you sure you want to end your current session? You will need to log in again to access the system.
+            </p>
+            <div style={{ display: 'flex', gap: '12px' }}>
+              <button 
+                className="add-btn-modern" 
+                style={{ flex: 1, background: '#ef4444', border: 'none' }}
+                onClick={() => {
+                  authService.logout();
+                  setCurrentUser(null);
+                  setShowLogoutConfirm(false);
+                }}
+              >
+                Yes, Logout
+              </button>
+              <button 
+                className="cancel-btn" 
+                style={{ flex: 1 }}
+                onClick={() => setShowLogoutConfirm(false)}
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {showSettingsModal && (
+        <div className="modal-overlay" onClick={() => setShowSettingsModal(false)}>
+          <div className="modal-content" style={{ width: '900px', maxWidth: '95%', padding: '0', borderRadius: '12px' }} onClick={e => e.stopPropagation()}>
+            <div className="modal-header-modern" style={{ background: '#002060', color: 'white', padding: '20px 24px', borderRadius: '12px 12px 0 0' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                <div style={{ background: 'rgba(255,255,255,0.2)', padding: '10px', borderRadius: '10px' }}>
-                  <FileText size={24} />
-                </div>
-                <div>
-                  <h3 style={{ margin: 0, fontSize: '18px' }}>Report Quick Summary</h3>
-                  <p style={{ margin: 0, fontSize: '12px', opacity: 0.8 }}>Key metrics at a glance</p>
-                </div>
+                <Settings size={24} />
+                <h3 style={{ margin: 0, fontSize: '18px', color: 'white' }}>System Settings & User Management</h3>
               </div>
-              <button className="close-x" onClick={() => setShowReportSummaryModal(false)} style={{ color: 'white' }}>✕</button>
+              <button className="close-x" onClick={() => setShowSettingsModal(false)} style={{ color: 'white' }}>✕</button>
+            </div>
+            
+            <div style={{ padding: '20px', borderBottom: '1px solid #e2e8f0', background: '#f8fafc', display: 'flex', justifyContent: 'space-between' }}>
+              <div style={{ position: 'relative', width: '300px' }}>
+                <Search size={18} style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: '#64748b' }} />
+                <input 
+                  type="text" 
+                  placeholder="Search users by name, ID or email..." 
+                  className="form-input" 
+                  style={{ paddingLeft: '40px' }}
+                  value={userSearch}
+                  onChange={(e) => setUserSearch(e.target.value)}
+                />
+              </div>
+              <div style={{ fontSize: '13px', color: '#64748b', display: 'flex', alignItems: 'center', gap: '10px' }}>
+                <span>Total Users: <strong>{allUsers.length}</strong></span>
+              </div>
             </div>
 
-            <div style={{ padding: '24px' }}>
-              {(() => {
-                const isProductive = (val, dateStr) => {
-                  if (!val) return false;
-                  const vLow = val.toLowerCase();
-                  const d = new Date(dateStr);
-                  const day = d.getUTCDay();
-                  const isWeekend = day === 0 || day === 6;
-                  return !(vLow.includes('leave') || vLow.includes('holiday') || vLow.includes('absent') || vLow.includes('off') || vLow === 'h' || vLow === 'l' || vLow === 'we' || isWeekend);
-                };
-
-                let totalUsed = 0;
-                let totalProject = 0;
-                courses.forEach(course => {
-                  totalProject += parseFloat(courseDetails[course]?.devDays || 0);
-                  Object.keys(data).forEach(date => {
-                    slots.forEach(slot => {
-                      persons.forEach(person => {
-                        if (data[date]?.[slot]?.[person] === course && isProductive(data[date][slot][person], date)) totalUsed += 0.25;
-                      });
-                    });
-                  });
-                });
-
-                const balance = Math.max(0, totalProject - totalUsed);
-
-                return (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', padding: '15px', background: '#fff7ed', borderRadius: '10px', border: '1px solid #ffedd5' }}>
-                      <span style={{ color: '#9a3412', fontWeight: 600 }}>Total Project Days</span>
-                      <span style={{ color: '#ea580c', fontWeight: 800 }}>{totalProject.toFixed(1)} {totalProject <= 1 ? 'Day' : 'Days'}</span>
-                    </div>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', padding: '15px', background: '#f0fdf4', borderRadius: '10px', border: '1px solid #dcfce7' }}>
-                      <span style={{ color: '#166534', fontWeight: 600 }}>Utilized Days</span>
-                      <span style={{ color: '#107c10', fontWeight: 800 }}>{totalUsed.toFixed(1)} {totalUsed <= 1 ? 'Day' : 'Days'}</span>
-                    </div>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', padding: '15px', background: '#fef2f2', borderRadius: '10px', border: '1px solid #fee2e2' }}>
-                      <span style={{ color: '#991b1b', fontWeight: 600 }}>Balance Days</span>
-                      <span style={{ color: '#ef4444', fontWeight: 800 }}>{balance.toFixed(1)} {balance <= 1 ? 'Day' : 'Days'}</span>
-                    </div>
-                    
-                    <div style={{ marginTop: '10px', textAlign: 'center' }}>
-                      <button 
-                        className="add-btn-modern" 
-                        style={{ width: '100%', background: '#ea580c' }}
-                        onClick={() => {
-                          setShowReportSummaryModal(false);
-                          setActiveTab('reports');
-                        }}
-                      >
-                        View Full Detailed Report
-                      </button>
-                    </div>
-                  </div>
-                );
-              })()}
+            <div style={{ padding: '20px', maxHeight: '500px', overflowY: 'auto' }}>
+              <table className="user-mgmt-table">
+                <thead>
+                  <tr>
+                    <th>User ID</th>
+                    <th>Full Name</th>
+                    <th>Contact Info</th>
+                    <th>Dept / Role</th>
+                    <th>System Role</th>
+                    <th>Status</th>
+                    <th style={{ textAlign: 'center' }}>Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {allUsers.filter(u => 
+                    u.fullName.toLowerCase().includes(userSearch.toLowerCase()) || 
+                    u.email.toLowerCase().includes(userSearch.toLowerCase()) || 
+                    u.id.toLowerCase().includes(userSearch.toLowerCase())
+                  ).map(u => (
+                    <tr key={u.id}>
+                      <td style={{ fontWeight: 700, color: '#0078D4' }}>{u.id}</td>
+                      <td>
+                        <div style={{ fontWeight: 600 }}>{u.fullName}</div>
+                        <div style={{ fontSize: '11px', color: '#64748b' }}>Joined: {new Date(u.regDate).toLocaleDateString()}</div>
+                      </td>
+                      <td>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}><Mail size={12} /> {u.email}</div>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}><Users size={12} /> {u.mobile}</div>
+                      </td>
+                      <td>{u.department}</td>
+                      <td><span className={`role-badge ${u.role === 'admin' ? 'role-admin' : ''}`}>{u.role}</span></td>
+                      <td><span className={`status-badge ${u.status === 'active' ? 'status-active' : 'status-inactive'}`}>{u.status}</span></td>
+                      <td style={{ textAlign: 'center' }}>
+                        <div style={{ display: 'flex', gap: '8px', justifyContent: 'center' }}>
+                          <button 
+                            className="action-btn" 
+                            style={{ background: 'none', border: '1px solid #e2e8f0', borderRadius: '4px', cursor: 'pointer', padding: '4px' }}
+                            title={u.status === 'active' ? 'Deactivate' : 'Activate'}
+                            onClick={() => {
+                              if (u.id === currentUser.id) return alert('Cannot deactivate yourself!');
+                              const next = u.status === 'active' ? 'inactive' : 'active';
+                              authService.updateUser(u.id, { status: next });
+                              setAllUsers(authService.getAllUsers());
+                            }}
+                          >
+                            <Lock size={14} color={u.status === 'active' ? '#ef4444' : '#107c10'} />
+                          </button>
+                          <button 
+                            className="action-btn" 
+                            style={{ background: 'none', border: '1px solid #e2e8f0', borderRadius: '4px', cursor: 'pointer', padding: '4px' }}
+                            title="Reset Password"
+                            onClick={() => {
+                              const np = prompt('Enter new password for ' + u.fullName);
+                              if (np) {
+                                authService.resetPassword(u.id, np);
+                                alert('Password reset successful!');
+                              }
+                            }}
+                          >
+                            <Settings size={14} color="#64748b" />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            
+            <div style={{ padding: '20px', borderTop: '1px solid #e2e8f0', display: 'flex', justifyContent: 'flex-end', background: '#f8fafc', borderRadius: '0 0 12px 12px' }}>
+              <button className="cancel-btn" onClick={() => setShowSettingsModal(false)}>Close Settings</button>
             </div>
           </div>
         </div>

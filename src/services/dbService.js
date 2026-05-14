@@ -23,15 +23,14 @@ export const updateData = async (path, data) => {
   }
 };
 
-// Listen for changes on the three main tab-based objects
+// Listen for changes on the main paths including Users
 export const subscribeToAll = (callbacks) => {
-  const paths = ['Dashboard', 'Allocation', 'Timeline'];
+  const paths = ['Dashboard', 'Allocation', 'Timeline', 'Users'];
 
   const unsubscribes = paths.map(path => {
     return onValue(ref(db, path), (snapshot) => {
       const data = snapshot.val();
       if (data !== null) {
-        // Map sub-properties to their respective callbacks
         if (path === 'Dashboard') {
           if (data.todos) callbacks.dashboardTodos(data.todos);
           if (data.courseDetails) callbacks.courseDetails(data.courseDetails);
@@ -45,6 +44,8 @@ export const subscribeToAll = (callbacks) => {
           if (data.data) callbacks.timelineData(data.data);
           if (data.dates) callbacks.timelineDates(data.dates);
           if (data.options) callbacks.timelineOptions(data.options);
+        } else if (path === 'Users') {
+          callbacks.allUsers(data);
         }
       }
     });
