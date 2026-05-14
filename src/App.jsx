@@ -75,7 +75,9 @@ const defaultTimelineOptions = [
 ];
 
 function App() {
-  const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+  const [selectedDate, setSelectedDate] = useState(new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' }));
+  const today = selectedDate; // Aliasing for compatibility with existing code
+  const globalDatePickerRef = useRef(null);
   const allocDatePickerRef = useRef(null);
 
   // ============= STATE DECLARATIONS =============
@@ -1601,10 +1603,21 @@ function App() {
             <h1 className="header-title">Attendance Management System</h1>
           </div>
           <div className="header-right">
-            <div className="date-display-wrapper">
+            <div 
+              className="date-display-wrapper" 
+              onClick={() => globalDatePickerRef.current?.showPicker?.()} 
+              style={{ cursor: 'pointer', position: 'relative' }}
+            >
               <Calendar size={18} color="#003087" />
               <span className="current-date-text">{new Date(today).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })}</span>
               <ChevronDown size={16} color="#0078D4" />
+              <input 
+                ref={globalDatePickerRef}
+                type="date" 
+                value={today}
+                onChange={(e) => setSelectedDate(e.target.value)}
+                style={{ position: 'absolute', opacity: 0, width: 0, height: 0, border: 'none', padding: 0 }}
+              />
             </div>
 
             <div className="notification-wrapper">
