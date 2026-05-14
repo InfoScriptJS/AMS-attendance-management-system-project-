@@ -98,6 +98,7 @@ function App() {
   const [editingCourseName, setEditingCourseName] = useState('');
   const [editingCourseDevDays, setEditingCourseDevDays] = useState('');
   const [showManageEmployees, setShowManageEmployees] = useState(false);
+  const [reportRange, setReportRange] = useState(6);
   const [newEmployeeName, setNewEmployeeName] = useState('');
   const [editingEmployeeIndex, setEditingEmployeeIndex] = useState(null);
   const [editingEmployeeName, setEditingEmployeeName] = useState('');
@@ -1057,6 +1058,127 @@ function App() {
   const filteredPersons = useMemo(() => {
     return persons.filter(p => !filterPerson || p.toLowerCase().includes(filterPerson.toLowerCase()));
   }, [persons, filterPerson]);
+
+  const [draggedPersonIndex, setDraggedPersonIndex] = useState(null);
+
+  const handleDragStart = (index) => {
+    setDraggedPersonIndex(index);
+  };
+
+  const handleDragOver = (e) => {
+    e.preventDefault();
+  };
+
+  const handleDrop = (index) => {
+    if (draggedPersonIndex === null) return;
+    const updated = [...persons];
+    const [moved] = updated.splice(draggedPersonIndex, 1);
+    updated.splice(index, 0, moved);
+    setPersons(updated);
+    saveData('Allocation/persons', updated);
+    setDraggedPersonIndex(null);
+  };
+  const renderEmployees = () => {
+    return (
+      <div className="employees-view-container" style={{ padding: '20px' }}>
+        <div className="section-header" style={{ marginBottom: '20px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <h3 className="section-title">Team Management</h3>
+          <button className="add-btn-modern" onClick={() => setShowManageEmployees(true)}>
+            <Users size={18} /> Manage Team
+          </button>
+        </div>
+
+        <div className="employee-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(350px, 1fr))', gap: '20px' }}>
+          {persons.map((person, index) => {
+            let totalTasks = 0;
+            let currentTask = '-';
+            Object.keys(data).forEach(date => {
+              slots.forEach(slot => {
+                if (data[date]?.[slot]?.[person]) {
+                  totalTasks++;
+                  if (date === today) currentTask = data[date][slot][person];
+                }
+              });
+            });
+
+            return (
+              <div 
+                key={person} 
+                className="employee-card" 
+                draggable
+                onDragStart={() => handleDragStart(index)}
+                onDragOver={handleDragOver}
+                onDrop={() => handleDrop(index)}
+                style={{ 
+                  background: 'white', 
+                  borderRadius: '15px', 
+                  padding: '20px', 
+                  boxShadow: '0 4px 6px -1px rgba(0,0,0,0.1)', 
+                  border: '1px solid #e2e8f0',
+                  cursor: 'move',
+                  opacity: draggedPersonIndex === index ? 0.5 : 1,
+                  transition: 'all 0.2s ease'
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: '15px', marginBottom: '15px', position: 'relative' }}>
+                  <div className="user-avatar" style={{ width: '50px', height: '50px', borderRadius: '12px', background: '#e0e7ff', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#4338ca', fontWeight: 700, fontSize: '20px' }}>
+                    {person.charAt(0)}
+                  </div>
+                  <div style={{ flex: 1 }}>
+                    <h4 style={{ margin: 0, fontSize: '18px', color: '#002060' }}>{person}</h4>
+                    <p style={{ margin: 0, fontSize: '13px', color: '#64748b' }}>{employeeEmails[person] || 'no email'}</p>
+                  </div>
+                  <div style={{ display: 'flex', gap: '8px' }}>
+                    <button 
+                      onClick={() => {
+                        setShowManageEmployees(true);
+                        startEditEmployee(index, person);
+                      }}
+                      style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#64748b', padding: '5px' }}
+                      title="Edit Employee"
+                    >
+                      <Pencil size={16} />
+                    </button>
+                    <button 
+                      onClick={() => deleteEmployee(index)}
+                      style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#ef4444', padding: '5px' }}
+                      title="Delete Employee"
+                    >
+                      <Trash2 size={16} />
+                    </button>
+                  </div>
+                </div>
+
+                <div className="employee-stats" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '15px' }}>
+                  <div style={{ background: '#f8fafc', padding: '12px', borderRadius: '10px' }}>
+                    <div style={{ fontSize: '11px', color: '#64748b', textTransform: 'uppercase', fontWeight: 600 }}>Total Units</div>
+                    <div style={{ fontSize: '20px', fontWeight: 700, color: '#002060' }}>{totalTasks}</div>
+                  </div>
+                  <div style={{ background: '#f8fafc', padding: '12px', borderRadius: '10px' }}>
+                    <div style={{ fontSize: '11px', color: '#64748b', textTransform: 'uppercase', fontWeight: 600 }}>Today's Task</div>
+                    <div style={{ fontSize: '14px', fontWeight: 600, color: currentTask !== '-' ? '#107c10' : '#64748b', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                      {currentTask}
+                    </div>
+                  </div>
+                </div>
+
+                <div style={{ marginTop: '15px' }}>
+                  <button 
+                    className="add-btn-modern" 
+                    style={{ width: '100%', background: '#fff', border: '1px solid #002060', color: '#002060', fontSize: '13px', fontWeight: 700 }}
+                    onClick={() => setShowEmailModal(true)}
+                  >
+                    <Mail size={14} style={{ marginRight: '8px' }} /> Send Task Email
+                  </button>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    );
+  };
+
   const renderReports = () => {
     const reportData = (() => {
       const isProductive = (val, dateStr) => {
@@ -1138,13 +1260,13 @@ function App() {
       });
 
       const monthlyResourceData = [];
-      for (let i = 0; i < 12; i++) {
+      for (let i = 0; i < reportRange; i++) {
         const d = new Date(startMonth);
         d.setUTCMonth(startMonth.getUTCMonth() + i);
         const monthKey = d.toLocaleDateString('en-GB', { month: 'short', year: 'numeric' });
         
         const monthData = monthsMap[monthKey] || { month: monthKey, ...Object.fromEntries(persons.map(p => [p, 0])) };
-        monthData.capacity = 31; // Default to 31 days as requested
+        monthData.capacity = 28; // Default to 28 days as requested
         
         monthlyResourceData.push(monthData);
       }
@@ -1174,15 +1296,15 @@ function App() {
         <div className="stats-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '20px', marginBottom: '30px' }}>
           <div className="stat-card-v2" style={{ background: '#fff', padding: '24px', borderRadius: '12px', border: '1px solid #e2e8f0', boxShadow: '0 4px 6px -1px rgba(0,0,0,0.05)' }}>
             <div style={{ color: '#64748b', fontSize: '13px', fontWeight: 600, marginBottom: '8px', textTransform: 'uppercase' }}>Total Project Days</div>
-            <div style={{ fontSize: '28px', fontWeight: 800, color: '#002060' }}>{reportData.totalProjectDays.toFixed(1)} Days</div>
+            <div style={{ fontSize: '28px', fontWeight: 800, color: '#002060' }}>{reportData.totalProjectDays.toFixed(1)} {reportData.totalProjectDays <= 1 ? 'Day' : 'Days'}</div>
           </div>
           <div className="stat-card-v2" style={{ background: '#fff', padding: '24px', borderRadius: '12px', border: '1px solid #e2e8f0', boxShadow: '0 4px 6px -1px rgba(0,0,0,0.05)' }}>
             <div style={{ color: '#64748b', fontSize: '13px', fontWeight: 600, marginBottom: '8px', textTransform: 'uppercase' }}>Used Days</div>
-            <div style={{ fontSize: '28px', fontWeight: 800, color: '#107c10' }}>{reportData.totalUsedDays.toFixed(1)} Days</div>
+            <div style={{ fontSize: '28px', fontWeight: 800, color: '#107c10' }}>{reportData.totalUsedDays.toFixed(1)} {reportData.totalUsedDays <= 1 ? 'Day' : 'Days'}</div>
           </div>
           <div className="stat-card-v2" style={{ background: '#fff', padding: '24px', borderRadius: '12px', border: '1px solid #e2e8f0', boxShadow: '0 4px 6px -1px rgba(0,0,0,0.05)' }}>
             <div style={{ color: '#64748b', fontSize: '13px', fontWeight: 600, marginBottom: '8px', textTransform: 'uppercase' }}>Balance Days</div>
-            <div style={{ fontSize: '28px', fontWeight: 800, color: '#ea580c' }}>{reportData.totalBalanceDays.toFixed(1)} Days</div>
+            <div style={{ fontSize: '28px', fontWeight: 800, color: '#ea580c' }}>{reportData.totalBalanceDays.toFixed(1)} {reportData.totalBalanceDays <= 1 ? 'Day' : 'Days'}</div>
           </div>
           <div className="stat-card-v2" style={{ background: '#fff', padding: '24px', borderRadius: '12px', border: '1px solid #e2e8f0', boxShadow: '0 4px 6px -1px rgba(0,0,0,0.05)' }}>
             <div style={{ color: '#64748b', fontSize: '13px', fontWeight: 600, marginBottom: '8px', textTransform: 'uppercase' }}>Completion Avg</div>
@@ -1200,7 +1322,9 @@ function App() {
               <div key={idx} style={{ padding: '20px', border: '1px solid #f1f5f9', borderRadius: '12px', background: '#f8fafc' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '15px' }}>
                   <span style={{ fontWeight: 700, color: '#002060' }}>{proj.name}</span>
-                  <span style={{ fontSize: '12px', fontWeight: 600, color: '#64748b' }}>{proj.usedDays.toFixed(1)} / {proj.totalDevDays} Days</span>
+                  <span style={{ fontSize: '12px', fontWeight: 600, color: '#64748b' }}>
+                    {proj.usedDays.toFixed(1)} / {proj.totalDevDays} {proj.totalDevDays <= 1 ? 'Day' : 'Days'}
+                  </span>
                 </div>
                 
                 {/* Progress Bar with Phase Markers */}
@@ -1233,21 +1357,96 @@ function App() {
         {/* Utilization Chart */}
         <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: '30px', marginBottom: '30px' }}>
           <div className="report-card" style={{ background: '#fff', padding: '32px', borderRadius: '16px', border: '1px solid #e2e8f0', boxShadow: '0 4px 6px -1px rgba(0,0,0,0.05)' }}>
-            <h3 style={{ marginBottom: '24px', fontSize: '18px', fontWeight: 700, color: '#002060' }}>Monthly Resource Utilization (Forward Looking - Days)</h3>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px' }}>
+              <h3 style={{ margin: 0, fontSize: '18px', fontWeight: 700, color: '#002060' }}>Monthly Resource Utilization (Forward Looking - Days)</h3>
+              <div className="range-selector" style={{ display: 'flex', gap: '8px', background: '#f1f5f9', padding: '4px', borderRadius: '8px' }}>
+                <button 
+                  onClick={() => setReportRange(6)} 
+                  style={{ 
+                    padding: '6px 12px', 
+                    borderRadius: '6px', 
+                    border: 'none', 
+                    fontSize: '12px', 
+                    fontWeight: 600,
+                    cursor: 'pointer',
+                    background: reportRange === 6 ? '#fff' : 'transparent',
+                    color: reportRange === 6 ? '#002060' : '#64748b',
+                    boxShadow: reportRange === 6 ? '0 1px 3px rgba(0,0,0,0.1)' : 'none'
+                  }}
+                >6 Months</button>
+                <button 
+                  onClick={() => setReportRange(12)} 
+                  style={{ 
+                    padding: '6px 12px', 
+                    borderRadius: '6px', 
+                    border: 'none', 
+                    fontSize: '12px', 
+                    fontWeight: 600,
+                    cursor: 'pointer',
+                    background: reportRange === 12 ? '#fff' : 'transparent',
+                    color: reportRange === 12 ? '#002060' : '#64748b',
+                    boxShadow: reportRange === 12 ? '0 1px 3px rgba(0,0,0,0.1)' : 'none'
+                  }}
+                >12 Months</button>
+              </div>
+            </div>
             <div style={{ width: '100%', height: '350px' }}>
               <ResponsiveContainer>
-                <BarChart data={reportData.monthlyResourceData}>
+                <BarChart 
+                  data={reportData.monthlyResourceData}
+                  barGap={8}
+                  barCategoryGap={40}
+                >
                   <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
                   <XAxis dataKey="month" axisLine={false} tickLine={false} tick={{ fontSize: 12, fill: '#64748b' }} />
-                  <YAxis axisLine={false} tickLine={false} tick={{ fontSize: 12, fill: '#64748b' }} domain={[0, 35]} />
+                  <YAxis axisLine={false} tickLine={false} tick={{ fontSize: 12, fill: '#64748b' }} domain={[0, 31]} />
                   <Tooltip contentStyle={{ borderRadius: '12px', border: 'none', boxShadow: '0 10px 15px -3px rgba(0,0,0,0.1)' }} />
                   <Legend verticalAlign="top" align="right" />
-                  <Bar dataKey="capacity" fill="#e2e8f0" radius={[4, 4, 0, 0]} barSize={40} opacity={0.3} name="Total Days (31)" />
+                  <Bar dataKey="capacity" fill="#e2e8f0" radius={[4, 4, 0, 0]} barSize={40} opacity={0.3} name="Total Days (28)" />
                   {persons.map((person, index) => (
-                    <Bar key={person} dataKey={person} fill={reportData.COLORS[index % reportData.COLORS.length]} radius={[4, 4, 0, 0]} barSize={20} />
+                    <Bar key={person} dataKey={person} fill={reportData.COLORS[index % reportData.COLORS.length]} radius={[4, 4, 0, 0]} barSize={24}>
+                      <LabelList 
+                        dataKey={person} 
+                        position="top" 
+                        content={(props) => {
+                          const { x, y, width, value } = props;
+                          if (!value || value === 0) return null;
+                          const unit = value <= 1 ? 'Day' : 'Days';
+                          const labelY = y - 12; // Increased offset from bar top
+                          return (
+                            <text 
+                              x={x + width / 2 + 4} // Slight x adjustment for centering
+                              y={labelY} 
+                              fill="#475569" 
+                              textAnchor="start" 
+                              fontSize={9} 
+                              fontWeight={700}
+                              transform={`rotate(-90, ${x + width / 2 + 4}, ${labelY})`}
+                            >
+                              {`${value.toFixed(1)} ${unit}`}
+                            </text>
+                          );
+                        }}
+                      />
+                    </Bar>
                   ))}
                 </BarChart>
               </ResponsiveContainer>
+            </div>
+            <div style={{ marginTop: '20px', borderTop: '1px solid #f1f5f9', paddingTop: '20px' }}>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '20px', justifyContent: 'flex-start' }}>
+                {persons.map((person, idx) => {
+                  const total = reportData.monthlyResourceData.reduce((acc, month) => acc + (month[person] || 0), 0);
+                  return (
+                    <div key={idx} style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                      <div style={{ width: '14px', height: '14px', borderRadius: '3px', background: reportData.COLORS[idx % reportData.COLORS.length] }}></div>
+                      <span style={{ fontSize: '13px', fontWeight: 700, color: '#002060' }}>
+                        {person} = {total.toFixed(2)} {total <= 1 ? 'Day' : 'Days'}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
             </div>
           </div>
 
@@ -1273,6 +1472,18 @@ function App() {
                   <Legend verticalAlign="bottom" />
                 </PieChart>
               </ResponsiveContainer>
+            </div>
+            <div style={{ marginTop: '20px', borderTop: '1px solid #f1f5f9', paddingTop: '20px' }}>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '20px', justifyContent: 'flex-start' }}>
+                {reportData.projectDaysData.map((proj, idx) => (
+                  <div key={idx} style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <div style={{ width: '14px', height: '14px', borderRadius: '3px', background: reportData.COLORS[idx % reportData.COLORS.length] }}></div>
+                    <span style={{ fontSize: '13px', fontWeight: 700, color: '#002060' }}>
+                      {proj.name} = {proj.usedDays.toFixed(2)} {proj.usedDays <= 1 ? 'Day' : 'Days'}
+                    </span>
+                  </div>
+                ))}
+              </div>
             </div>
           </div>
         </div>
@@ -1335,7 +1546,9 @@ function App() {
             <Clock size={20} /> Timeline
           </div>
           <div className="nav-item"><BookOpen size={20} /> Courses</div>
-          <div className="nav-item"><UserSquare2 size={20} /> Employees</div>
+          <div className={`nav-item ${activeTab === 'employees' ? 'active' : ''}`} onClick={() => setActiveTab('employees')}>
+            <UserSquare2 size={20} /> Employees
+          </div>
           <div className={`nav-item ${activeTab === 'reports' ? 'active' : ''}`} onClick={() => setActiveTab('reports')}>
             <BarChart3 size={20} /> Reports
           </div>
@@ -1857,6 +2070,8 @@ function App() {
               </div>
             </div>
           )}
+
+          {activeTab === 'employees' && renderEmployees()}
 
           {activeTab === 'reports' && renderReports()}
         </div>
