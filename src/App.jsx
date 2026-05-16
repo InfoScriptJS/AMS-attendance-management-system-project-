@@ -140,7 +140,7 @@ function App() {
   const [hoveredStat, setHoveredStat] = useState(null);
   const [showAddDataDropdown, setShowAddDataDropdown] = useState(false);
   const [activeTab, setActiveTab] = useState('dashboard');
-  const [dashboardViewMode, setDashboardViewMode] = useState('weekly'); // 'daily', 'weekly', 'monthly'
+  const [dashboardViewMode, setDashboardViewMode] = useState('daily'); // 'daily', 'weekly', 'monthly'
   const [showAllPhases, setShowAllPhases] = useState(false);
   const [showAllLeaveDetails, setShowAllLeaveDetails] = useState(false);
   const [showAllAvailabilityDetails, setShowAllAvailabilityDetails] = useState(false);
