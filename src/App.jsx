@@ -140,6 +140,7 @@ function App() {
   const [hoveredStat, setHoveredStat] = useState(null);
   const [showAddDataDropdown, setShowAddDataDropdown] = useState(false);
   const [activeTab, setActiveTab] = useState('dashboard');
+  const [dashboardViewMode, setDashboardViewMode] = useState('weekly'); // 'daily', 'weekly', 'monthly'
   const [showAllPhases, setShowAllPhases] = useState(false);
   const [showAllLeaveDetails, setShowAllLeaveDetails] = useState(false);
   const [showAllAvailabilityDetails, setShowAllAvailabilityDetails] = useState(false);
@@ -190,12 +191,13 @@ function App() {
   const dashboardDates = useMemo(() => {
     const dates = [];
     let d = new Date(today);
-    while (dates.length < 7) {
+    const limit = dashboardViewMode === 'daily' ? 1 : dashboardViewMode === 'weekly' ? 7 : 30;
+    while (dates.length < limit) {
       dates.push(d.toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' }));
       d.setDate(d.getDate() + 1);
     }
     return dates;
-  }, [today]);
+  }, [today, dashboardViewMode]);
 
   const reportData = useMemo(() => {
     const isProductive = (val, dateStr) => {
@@ -881,9 +883,26 @@ function App() {
                   <span className="legend-label" style={{ fontSize: '12px' }}>QA</span>
                 </div>
               </div>
-              <button className="weekly-view-btn">
-                <Calendar size={14} /> Weekly View
-              </button>
+              <div className="view-mode-group">
+                <button 
+                  className={`view-mode-btn ${dashboardViewMode === 'daily' ? 'active' : ''}`}
+                  onClick={() => setDashboardViewMode('daily')}
+                >
+                  <Clock size={14} /> Day
+                </button>
+                <button 
+                  className={`view-mode-btn ${dashboardViewMode === 'weekly' ? 'active' : ''}`}
+                  onClick={() => setDashboardViewMode('weekly')}
+                >
+                  <Calendar size={14} /> Weekly
+                </button>
+                <button 
+                  className={`view-mode-btn ${dashboardViewMode === 'monthly' ? 'active' : ''}`}
+                  onClick={() => setDashboardViewMode('monthly')}
+                >
+                  <LayoutGrid size={14} /> Monthly
+                </button>
+              </div>
             </div>
             <div style={{ overflowX: 'auto' }}>
               <table className="dashboard-gantt-table">
