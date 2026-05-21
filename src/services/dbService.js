@@ -8,7 +8,21 @@ import { ref, onValue, set, update } from "firebase/database";
 // Save data to a specific path
 export const saveData = async (path, data) => {
   try {
-    await set(ref(db, path), data);
+    let finalData = data;
+    if (data && (path === 'Allocation/attendanceData' || path === 'Allocation/employeeEmails')) {
+      const sanitizeKeys = (obj) => {
+        if (typeof obj !== 'object' || obj === null) return obj;
+        if (Array.isArray(obj)) return obj.map(sanitizeKeys);
+        const result = {};
+        Object.keys(obj).forEach(key => {
+          const cleanKey = key.replace(/[\.\#\$\[\]\/]/g, '');
+          result[cleanKey] = sanitizeKeys(obj[key]);
+        });
+        return result;
+      };
+      finalData = sanitizeKeys(data);
+    }
+    await set(ref(db, path), finalData);
   } catch (error) {
     console.error(`Error saving to ${path}:`, error);
   }
@@ -32,7 +46,7 @@ export const subscribeToAll = (callbacks) => {
       const data = snapshot.val();
       if (data !== null) {
         if (path === 'Dashboard') {
-          if (data.todos) callbacks.dashboardTodos(data.todos);
+          callbacks.dashboardTodos(data.todos || []);
           if (data.courseDetails) callbacks.courseDetails(data.courseDetails);
         } else if (path === 'Allocation') {
           if (data.attendanceData) callbacks.attendanceData(data.attendanceData);

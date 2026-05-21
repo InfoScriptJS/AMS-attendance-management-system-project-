@@ -2501,7 +2501,7 @@ h1 {
   flex: 1;
   padding: 24px 30px;
   display: grid;
-  grid-template-columns: 1fr 300px;
+  grid-template-columns: minmax(0, 1fr) 300px;
   gap: 30px;
 }
 
@@ -2509,6 +2509,7 @@ h1 {
   display: flex;
   flex-direction: column;
   gap: 30px;
+  min-width: 0;
 }
 
 .dashboard-sidebar {
@@ -2927,6 +2928,11 @@ h1 {
   border: 1px solid rgba(255, 255, 255, 0.1) !important;
 }
 
+.dashboard-grid .dashboard-gantt-table th.header-main.header-course-name {
+  text-align: left !important;
+  padding-left: 20px !important;
+}
+
 .dashboard-grid .allocation-table th {
   background-color: #363AA4 !important;
   color: white !important;
@@ -3005,6 +3011,11 @@ h1 {
   font-size: 13px;
   vertical-align: middle;
   text-align: center !important;
+}
+
+.dashboard-gantt-table td.cell-course-name {
+  text-align: left !important;
+  padding-left: 20px !important;
 }
 
 
@@ -4191,4 +4202,71 @@ h1 {
 
 .today-highlight-cell .badge {
   box-shadow: 0 2px 6px rgba(0, 120, 212, 0.1);
+}
+
+/* Bottom Hover Tooltips under Team Management */
+.custom-tooltip-container {
+  position: relative;
+  cursor: help;
+}
+
+.tooltip-bottom-content {
+  visibility: hidden;
+  width: 220px;
+  background-color: rgba(15, 23, 42, 0.95);
+  color: #ffffff;
+  text-align: center;
+  border-radius: 8px;
+  padding: 8px 12px;
+  position: absolute;
+  z-index: 999;
+  top: 100%;
+  margin-top: 10px;
+  left: 50%;
+  transform: translateX(-50%) translateY(4px);
+  opacity: 0;
+  transition: opacity 0.25s cubic-bezier(0.4, 0, 0.2, 1), transform 0.25s cubic-bezier(0.4, 0, 0.2, 1), visibility 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.4;
+  box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.2), 0 4px 6px -4px rgba(0, 0, 0, 0.2);
+  pointer-events: none;
+  white-space: normal;
+  word-break: break-word;
+}
+
+.custom-tooltip-container:hover .tooltip-bottom-content {
+  visibility: visible;
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+
+/* Tooltip top pointer arrow */
+.tooltip-bottom-content::after {
+  content: "";
+  position: absolute;
+  bottom: 100%;
+  left: 50%;
+  margin-left: -6px;
+  border-width: 6px;
+  border-style: solid;
+  border-color: transparent transparent rgba(15, 23, 42, 0.95) transparent;
+}
+
+/* Clickable Stat Card Styles in Team Management */
+.clickable-stat-card {
+  transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1) !important;
+  border: 1px solid transparent;
+  border-radius: 6px;
+}
+
+.clickable-stat-card:hover {
+  transform: translateY(-2px);
+  background-color: #f1f5f9 !important;
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.08);
+  border-color: #cbd5e1;
+}
+
+.clickable-stat-card:active {
+  transform: translateY(0);
 }
